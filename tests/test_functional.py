@@ -6,7 +6,7 @@ get_apartment_costs -> get_settlement -> create_tenants_settlements.
 import pytest
 
 from src.manager import Manager
-from src.models import Bill, Parameters
+from src.models import Bill, Parameters, Transfer
 
 
 def _settle(manager: Manager, apartment_key: str, year: int, month: int):
@@ -72,3 +72,84 @@ def test_integrity_month_without_bills():
     assert settlement.total_due_pln == 0.0
     assert len(tenants_settlements) == 3
     assert sum(t.total_due_pln for t in tenants_settlements) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Podatek od najmu: Manager.get_tax(year, month, tax_rate) -> int
+# ---------------------------------------------------------------------------
+
+def test_tax_base_data_january_2025():
+    manager = Manager(Parameters())
+    # 3 x 2500 = 7500; 7500 * 0.085 = 637.5 -> 638 (HALF-UP)
+    tax = manager.get_tax(2025, 1, 0.085)
+    assert tax == 638
+    assert isinstance(tax, int)
+
+
+def test_tax_other_rate():
+    manager = Manager(Parameters())
+    assert manager.get_tax(2025, 1, 0.12) == 900
+
+
+def test_tax_month_without_transfers_is_zero():
+    manager = Manager(Parameters())
+    tax = manager.get_tax(2025, 2, 0.085)
+    assert tax == 0
+    assert isinstance(tax, int)
+
+
+def test_tax_transfer_without_settlement_uses_date():
+    manager = Manager(Parameters())
+    manager.transfers.append(Transfer(
+        amount_pln=1000.0,
+        date='2025-01-20',
+        settlement_year=None,
+        settlement_month=None,
+        tenant='tenant-1',
+    ))
+    # (7500 + 1000) * 0.085 = 722.5 -> 723
+    assert manager.get_tax(2025, 1, 0.085) == 723
+
+
+def test_tax_ignores_transfers_from_other_periods():
+    manager = Manager(Parameters())
+    manager.transfers.append(Transfer(
+        amount_pln=2500.0, date='2025-02-03',
+        settlement_year=2025, settlement_month=2, tenant='tenant-1',
+    ))
+    manager.transfers.append(Transfer(
+        amount_pln=2500.0, date='2024-01-04',
+        settlement_year=2024, settlement_month=1, tenant='tenant-2',
+    ))
+    manager.transfers.append(Transfer(
+        amount_pln=999.0, date='2025-03-01',
+        settlement_year=None, settlement_month=None, tenant='tenant-3',
+    ))
+    assert manager.get_tax(2025, 1, 0.085) == 638
+    assert manager.get_tax(2025, 2, 0.1) == 250
+    assert manager.get_tax(2024, 1, 0.1) == 250
+
+
+def test_tax_settlement_period_has_priority_over_date():
+    manager = Manager(Parameters())
+    # przelew wykonany w lutym, ale zaksięgowany na styczeń
+    manager.transfers.append(Transfer(
+        amount_pln=500.0, date='2025-02-02',
+        settlement_year=2025, settlement_month=1, tenant='tenant-1',
+    ))
+    assert manager.get_tax(2025, 1, 0.1) == 800
+    assert manager.get_tax(2025, 2, 0.1) == 0
+
+
+@pytest.mark.parametrize('month', [0, 13])
+def test_tax_invalid_month_raises(month):
+    manager = Manager(Parameters())
+    with pytest.raises(ValueError):
+        manager.get_tax(2025, month, 0.085)
+
+
+@pytest.mark.parametrize('tax_rate', [-0.1, 1.5])
+def test_tax_invalid_rate_raises(tax_rate):
+    manager = Manager(Parameters())
+    with pytest.raises(ValueError):
+        manager.get_tax(2025, 1, tax_rate)
