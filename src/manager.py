@@ -73,7 +73,7 @@ class Manager:
         for tenant in tenants_in_apartment ]
 
     @staticmethod
-    def _transfer_period(transfer: Transfer) -> Tuple[int, int]:
+    def transfer_period(transfer: Transfer) -> Tuple[int, int]:
         """Zwraca (rok, miesiąc), do którego przypisany jest przelew.
 
         Priorytet ma okres rozliczeniowy (settlement_year/settlement_month);
@@ -109,7 +109,7 @@ class Manager:
         income = sum(
             (Decimal(str(transfer.amount_pln))
              for transfer in self.transfers
-             if self._transfer_period(transfer) == (year, month)),
+             if self.transfer_period(transfer) == (year, month)),
             Decimal('0'),
         )
         tax = income * Decimal(str(tax_rate))
