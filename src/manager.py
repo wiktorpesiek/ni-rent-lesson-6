@@ -1,4 +1,5 @@
 from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Tuple
 
 class Manager:
@@ -69,6 +70,49 @@ class Manager:
                 year=apartment_settlement.year,
                 total_due_pln=apartment_settlement.total_due_pln / len(tenants_in_apartment)
             )
-        for tenant in tenants_in_apartment ] 
-    
+        for tenant in tenants_in_apartment ]
+
+    @staticmethod
+    def _transfer_period(transfer: Transfer) -> Tuple[int, int]:
+        """Zwraca (rok, miesiąc), do którego przypisany jest przelew.
+
+        Priorytet ma okres rozliczeniowy (settlement_year/settlement_month);
+        jeśli nie jest podany, okres wynika z daty przelewu (YYYY-MM-DD).
+        """
+        if transfer.settlement_year is not None and transfer.settlement_month is not None:
+            return transfer.settlement_year, transfer.settlement_month
+        year, month, _ = transfer.date.split('-')
+        return int(year), int(month)
+
+    def get_tax(self, year: int, month: int, tax_rate: float) -> int:
+        """Oblicza podatek od najmu za wskazany miesiąc.
+
+        Przychód to suma kwot wszystkich przelewów przypisanych do danego
+        roku i miesiąca (każdy przelew jest opodatkowany). Przelew przypisuje
+        się według settlement_year/settlement_month, a gdy ich brak - według
+        daty przelewu.
+
+        Podatek = przychód * tax_rate, zaokrąglony do pełnych złotych
+        w trybie HALF-UP (np. 637.5 -> 638).
+
+        :param year: rok rozliczenia
+        :param month: miesiąc rozliczenia (1..12)
+        :param tax_rate: stawka podatku z przedziału [0, 1], np. 0.085
+        :return: kwota podatku w pełnych złotych (int); 0, gdy brak przelewów
+        :raises ValueError: gdy miesiąc jest spoza 1..12 lub stawka spoza [0, 1]
+        """
+        if month < 1 or month > 12:
+            raise ValueError("Month must be between 1 and 12")
+        if tax_rate < 0 or tax_rate > 1:
+            raise ValueError("Tax rate must be between 0 and 1")
+
+        income = sum(
+            (Decimal(str(transfer.amount_pln))
+             for transfer in self.transfers
+             if self._transfer_period(transfer) == (year, month)),
+            Decimal('0'),
+        )
+        tax = income * Decimal(str(tax_rate))
+        return int(tax.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
     
