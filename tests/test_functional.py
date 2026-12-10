@@ -153,3 +153,100 @@ def test_tax_invalid_rate_raises(tax_rate):
     manager = Manager(Parameters())
     with pytest.raises(ValueError):
         manager.get_tax(2025, 1, tax_rate)
+
+# ---------------------------------------------------------------------------
+# Testy niezależne od plików data/ (dane zdefiniowane w teście, fixture make_manager)
+# ---------------------------------------------------------------------------
+
+APARTMENT = {
+    'apart-test': {
+        'key': 'apart-test',
+        'name': 'Testowe',
+        'location': 'Testowa 1',
+        'area_m2': 50,
+        'rooms': {
+            'room-a': {'name': 'Room A', 'area_m2': 15},
+            'room-b': {'name': 'Room B', 'area_m2': 12},
+            'room-c': {'name': 'Room C', 'area_m2': 10},
+        },
+    }
+}
+
+
+def _tenant(name: str, room: str, rent: float) -> dict:
+    return {
+        'name': name,
+        'apartment': 'apart-test',
+        'room': room,
+        'rent_pln': rent,
+        'deposit_pln': 2 * rent,
+        'date_agreement_from': '2025-01-01',
+        'date_agreement_to': '2025-12-31',
+    }
+
+
+TENANTS = {
+    't-1': _tenant('Anna Testowa', 'room-a', 1200.0),
+    't-2': _tenant('Piotr Testowy', 'room-b', 1100.0),
+    't-3': _tenant('Ola Testowa', 'room-c', 1000.0),
+}
+
+
+def _transfer(amount: float, date: str, tenant: str, year=None, month=None) -> dict:
+    return {
+        'amount_pln': amount,
+        'date': date,
+        'settlement_year': year,
+        'settlement_month': month,
+        'tenant': tenant,
+    }
+
+
+def test_isolated_integrity_uneven_split(make_manager):
+    manager = make_manager(
+        apartments=APARTMENT,
+        tenants=TENANTS,
+        bills=[
+            {'amount_pln': 700.0, 'date_due': '2025-04-10', 'apartment': 'apart-test',
+             'settlement_year': 2025, 'settlement_month': 3, 'type': 'rent'},
+            {'amount_pln': 300.0, 'date_due': '2025-04-12', 'apartment': 'apart-test',
+             'settlement_year': 2025, 'settlement_month': 3, 'type': 'electricity'},
+        ],
+    )
+
+    costs, settlement, tenants_settlements = _settle(manager, 'apart-test', 2025, 3)
+
+    assert costs == 1000.0
+    assert len(tenants_settlements) == 3
+    assert {t.tenant for t in tenants_settlements} == {'Anna Testowa', 'Piotr Testowy', 'Ola Testowa'}
+    assert sum(t.total_due_pln for t in tenants_settlements) == pytest.approx(settlement.total_due_pln, abs=0.01)
+
+
+def test_isolated_tax_half_up_and_date_fallback(make_manager):
+    manager = make_manager(
+        apartments=APARTMENT,
+        tenants=TENANTS,
+        transfers=[
+            _transfer(1500.0, '2025-03-02', 't-1', 2025, 3),
+            _transfer(1250.0, '2025-03-05', 't-2'),            # brak okresu -> data (03/2025)
+            _transfer(1000.0, '2025-04-01', 't-3', 2025, 3),   # data z kwietnia, okres marzec
+            _transfer(5000.0, '2025-04-03', 't-1', 2025, 4),   # inny miesiąc
+        ],
+    )
+
+    # przychód 03/2025 = 3750; 3750 * 0.085 = 318.75 -> 319
+    assert manager.get_tax(2025, 3, 0.085) == 319
+    # 04/2025: 5000 * 0.085 = 425
+    assert manager.get_tax(2025, 4, 0.085) == 425
+
+
+def test_isolated_tax_rounds_half_up_not_bankers(make_manager):
+    manager = make_manager(
+        apartments=APARTMENT,
+        tenants=TENANTS,
+        transfers=[_transfer(25.0, '2025-05-10', 't-1', 2025, 5)],
+    )
+
+    # 25 * 0.1 = 2.5 -> 3 (round() dałby 2)
+    assert manager.get_tax(2025, 5, 0.1) == 3
+    assert manager.get_tax(2025, 6, 0.1) == 0
