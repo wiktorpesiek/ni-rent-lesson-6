@@ -1,0 +1,44 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\wikto\Desktop\LAB_10_12\ni-rent-lesson-6\venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\wikto\Desktop\LAB_10_12\ni-rent-lesson-6
+collecting ... collected 36 items
+
+tests/test_cli.py::test_cli_monthly_settlement_ok PASSED                 [  2%]
+tests/test_cli.py::test_cli_without_arguments_prints_summary PASSED      [  5%]
+tests/test_cli.py::test_cli_wrong_number_of_arguments[argv0] PASSED      [  8%]
+tests/test_cli.py::test_cli_wrong_number_of_arguments[argv1] PASSED      [ 11%]
+tests/test_cli.py::test_cli_wrong_number_of_arguments[argv2] PASSED      [ 13%]
+tests/test_cli.py::test_cli_month_out_of_range PASSED                    [ 16%]
+tests/test_cli.py::test_cli_year_not_a_number PASSED                     [ 19%]
+tests/test_cli.py::test_cli_unknown_apartment PASSED                     [ 22%]
+tests/test_complex_integration.py::test_apartment_costs PASSED           [ 25%]
+tests/test_complex_integration.py::test_apartment_costs_with_optional_parameters PASSED [ 27%]
+tests/test_complex_integration.py::test_settlement_creation PASSED       [ 30%]
+tests/test_complex_integration.py::test_tenants_settlements_creation PASSED [ 33%]
+tests/test_functional.py::test_integrity_base_data_polanka_2025_01 PASSED [ 36%]
+tests/test_functional.py::test_integrity_amount_not_divisible_evenly PASSED [ 38%]
+tests/test_functional.py::test_integrity_single_tenant_pays_everything PASSED [ 41%]
+tests/test_functional.py::test_integrity_month_without_bills PASSED      [ 44%]
+tests/test_functional.py::test_tax_base_data_january_2025 PASSED         [ 47%]
+tests/test_functional.py::test_tax_other_rate PASSED                     [ 50%]
+tests/test_functional.py::test_tax_month_without_transfers_is_zero PASSED [ 52%]
+tests/test_functional.py::test_tax_transfer_without_settlement_uses_date PASSED [ 55%]
+tests/test_functional.py::test_tax_ignores_transfers_from_other_periods PASSED [ 58%]
+tests/test_functional.py::test_tax_settlement_period_has_priority_over_date PASSED [ 61%]
+tests/test_functional.py::test_tax_invalid_month_raises[0] PASSED        [ 63%]
+tests/test_functional.py::test_tax_invalid_month_raises[13] PASSED       [ 66%]
+tests/test_functional.py::test_tax_invalid_rate_raises[-0.1] PASSED      [ 69%]
+tests/test_functional.py::test_tax_invalid_rate_raises[1.5] PASSED       [ 72%]
+tests/test_functional.py::test_isolated_integrity_uneven_split PASSED    [ 75%]
+tests/test_functional.py::test_isolated_tax_half_up_and_date_fallback PASSED [ 77%]
+tests/test_functional.py::test_isolated_tax_rounds_half_up_not_bankers PASSED [ 80%]
+tests/test_integration.py::test_load_data PASSED                         [ 83%]
+tests/test_integration.py::test_tenants_in_manager PASSED                [ 86%]
+tests/test_integration.py::test_if_tenants_have_valid_apartment_keys PASSED [ 88%]
+tests/test_unit.py::test_apartment_fields PASSED                         [ 91%]
+tests/test_unit.py::test_apartment_from_dict PASSED                      [ 94%]
+tests/test_unit.py::test_tenant_fields PASSED                            [ 97%]
+tests/test_unit.py::test_tenant_from_dict PASSED                         [100%]
+
+============================= 36 passed in 0.29s ==============================
